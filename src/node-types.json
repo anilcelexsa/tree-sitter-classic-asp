@@ -1,0 +1,131 @@
+[
+  {
+    "type": "code_block",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "asp_close",
+          "named": true
+        },
+        {
+          "type": "asp_code_open",
+          "named": true
+        },
+        {
+          "type": "script_body",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "directive_block",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "asp_close",
+          "named": true
+        },
+        {
+          "type": "asp_directive_open",
+          "named": true
+        },
+        {
+          "type": "script_body",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "expression_block",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "asp_close",
+          "named": true
+        },
+        {
+          "type": "asp_expression_open",
+          "named": true
+        },
+        {
+          "type": "script_body",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "source_file",
+    "named": true,
+    "root": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "code_block",
+          "named": true
+        },
+        {
+          "type": "directive_block",
+          "named": true
+        },
+        {
+          "type": "expression_block",
+          "named": true
+        },
+        {
+          "type": "include_directive",
+          "named": true
+        },
+        {
+          "type": "text",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "asp_close",
+    "named": true
+  },
+  {
+    "type": "asp_code_open",
+    "named": true
+  },
+  {
+    "type": "asp_directive_open",
+    "named": true
+  },
+  {
+    "type": "asp_expression_open",
+    "named": true
+  },
+  {
+    "type": "include_directive",
+    "named": true
+  },
+  {
+    "type": "script_body",
+    "named": true
+  },
+  {
+    "type": "text",
+    "named": true
+  }
+]

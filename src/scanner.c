@@ -8,22 +8,31 @@ enum TokenType {
   ASP_CODE_OPEN,
   ASP_CLOSE,
   INCLUDE_DIRECTIVE,
-  SCRIPT_TAG_OPEN,
-  SCRIPT_TAG_CLOSE,
+  SCRIPT_BODY,
   TEXT,
 };
 
+static bool scan_while(TSLexer *lexer, bool (*cond)(int32_t)) {
+  while (cond(lexer->lookahead) && lexer->lookahead != '\0') {
+    lexer->advance(lexer, false);
+  }
+  return lexer->lookahead != '\0';
+}
+
 static bool scan_include_directive(TSLexer *lexer) {
   if (lexer->lookahead != '<') return false;
+
+  int32_t saved_pos = lexer->lookahead;
   lexer->advance(lexer, false);
-  if (lexer->lookahead != '!') return false;
+  if (lexer->lookahead != '!') {
+    return false;
+  }
   lexer->advance(lexer, false);
   if (lexer->lookahead != '-') return false;
   lexer->advance(lexer, false);
   if (lexer->lookahead != '-') return false;
   lexer->advance(lexer, false);
   if (lexer->lookahead != '#') return false;
-  lexer->advance(lexer, false);
 
   // Consume until -->
   while (lexer->lookahead != '\0') {
@@ -43,39 +52,36 @@ static bool scan_include_directive(TSLexer *lexer) {
   return false;
 }
 
-static bool scan_asp_close(TSLexer *lexer) {
-  if (lexer->lookahead != '%') return false;
-  lexer->advance(lexer, false);
-  if (lexer->lookahead != '>') return false;
-  lexer->advance(lexer, false);
+static bool scan_script_body(TSLexer *lexer) {
+  // Scan content until we hit %>
+  while (lexer->lookahead != '\0') {
+    if (lexer->lookahead == '%') {
+      lexer->advance(lexer, false);
+      if (lexer->lookahead == '>') {
+        // Don't consume the %>, just stop
+        return true;
+      }
+    } else {
+      lexer->advance(lexer, false);
+    }
+  }
   return true;
 }
 
-static bool scan_text(TSLexer *lexer) {
-  if (lexer->lookahead == '\0') return false;
-
+static bool scan_text_content(TSLexer *lexer) {
+  // Scan until we find <% or <!--#include
   while (lexer->lookahead != '\0') {
     if (lexer->lookahead == '<') {
-      // Check for ASP or include
-      if (lexer->lookahead == '<') {
-        int pos = 0;
-        lexer->mark_end(lexer);
-        lexer->advance(lexer, false);
-
-        // Check for <!--#include
-        if (lexer->lookahead == '!') {
-          lexer->advance(lexer, false);
-          if (lexer->lookahead == '-') {
-            return true; // Found text before include
-          }
-        }
-        // Check for <%
-        if (lexer->lookahead == '%') {
-          return true; // Found text before ASP block
-        }
+      lexer->advance(lexer, false);
+      // Check what follows
+      if (lexer->lookahead == '%' ||
+          (lexer->lookahead == '!' && /* rough check for include */1)) {
+        return true; // Stop, found a tag
       }
+      // Not a tag start, continue scanning
+    } else {
+      lexer->advance(lexer, false);
     }
-    lexer->advance(lexer, false);
   }
   return true;
 }
@@ -84,18 +90,23 @@ bool tree_sitter_classic_asp_external_scanner_scan(
     TSLexer *lexer,
     const bool *valid_symbols) {
 
+  // Skip whitespace
   while (isspace(lexer->lookahead)) {
     lexer->skip(lexer);
   }
 
-  if (valid_symbols[INCLUDE_DIRECTIVE] && lexer->lookahead == '<') {
+  // Try to match include directive first
+  if (valid_symbols[INCLUDE_DIRECTIVE]) {
+    lexer->mark_end(lexer);
     if (scan_include_directive(lexer)) {
       lexer->result_symbol = INCLUDE_DIRECTIVE;
       return true;
     }
   }
 
+  // Check for ASP directive <%@
   if (valid_symbols[ASP_DIRECTIVE_OPEN] && lexer->lookahead == '<') {
+    lexer->mark_end(lexer);
     lexer->advance(lexer, false);
     if (lexer->lookahead == '%') {
       lexer->advance(lexer, false);
@@ -107,7 +118,9 @@ bool tree_sitter_classic_asp_external_scanner_scan(
     }
   }
 
+  // Check for ASP expression <%=
   if (valid_symbols[ASP_EXPRESSION_OPEN] && lexer->lookahead == '<') {
+    lexer->mark_end(lexer);
     lexer->advance(lexer, false);
     if (lexer->lookahead == '%') {
       lexer->advance(lexer, false);
@@ -119,7 +132,9 @@ bool tree_sitter_classic_asp_external_scanner_scan(
     }
   }
 
+  // Check for ASP code <%
   if (valid_symbols[ASP_CODE_OPEN] && lexer->lookahead == '<') {
+    lexer->mark_end(lexer);
     lexer->advance(lexer, false);
     if (lexer->lookahead == '%') {
       lexer->advance(lexer, false);
@@ -128,15 +143,32 @@ bool tree_sitter_classic_asp_external_scanner_scan(
     }
   }
 
+  // Check for ASP close %>
   if (valid_symbols[ASP_CLOSE]) {
-    if (scan_asp_close(lexer)) {
-      lexer->result_symbol = ASP_CLOSE;
+    if (lexer->lookahead == '%') {
+      lexer->mark_end(lexer);
+      lexer->advance(lexer, false);
+      if (lexer->lookahead == '>') {
+        lexer->advance(lexer, false);
+        lexer->result_symbol = ASP_CLOSE;
+        return true;
+      }
+    }
+  }
+
+  // Scan script body content (between delimiters)
+  if (valid_symbols[SCRIPT_BODY]) {
+    lexer->mark_end(lexer);
+    if (scan_script_body(lexer)) {
+      lexer->result_symbol = SCRIPT_BODY;
       return true;
     }
   }
 
+  // Scan text content (outside ASP blocks)
   if (valid_symbols[TEXT]) {
-    if (scan_text(lexer)) {
+    lexer->mark_end(lexer);
+    if (scan_text_content(lexer)) {
       lexer->result_symbol = TEXT;
       return true;
     }
